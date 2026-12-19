@@ -1,0 +1,23 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.pytest_cache/
+.coverage
+
+# Virtual environments
+.venv
+
+# Secrets and local config
+.env
+
+# Local data and cloned reference repos
+data/
+repos/
+
+# vscode
+.vscode
+
