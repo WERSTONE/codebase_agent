@@ -60,7 +60,7 @@ docs/knowledge/
 | `databases/redis/` | 数据结构、单线程模型、过期淘汰、持久化、缓存问题 | 暂无 |
 | `databases/neo4j/` | 图模型、Cypher、约束与索引、MERGE 语义 | 暂无 |
 | `databases/qdrant/` | 向量、HNSW、payload 过滤、collection/维度 | 暂无 |
-| `python/` | 解释器、GIL、内存模型、asyncio、类型注解、打包与虚拟环境 | 1 篇 |
+| `python/` | 解释器、GIL、内存模型、asyncio、类型注解、打包与虚拟环境 | 3 篇 |
 | `git/` | 对象模型、分支、rebase/merge、忽略规则 | 2 篇 |
 | `llm/` | Transformer 基础、Embedding、结构化输出、RAG、引用与评测 | 1 篇 |
 | `architecture/` | 检索、图编排、缓存、API 设计、可观测性 | 暂无 |
@@ -78,6 +78,8 @@ docs/knowledge/
 | 2026-12-18 | docker | 工程实践 | WSL 用不了代理时如何给 Docker 换镜像源？临时/永久方式 | [01-registry-mirror-and-proxy.md](docker/03-engineering/01-registry-mirror-and-proxy.md) | 已掌握 |
 | 2026-12-18 | git | 工程实践 | GitHub 无法直连时如何克隆仓库？ | [01-github-clone-mirror.md](git/03-engineering/01-github-clone-mirror.md) | 已掌握 |
 | 2026-12-18 | linux | 排障与性能 | `code .` 后 WSL 卡死、感觉磁盘拉满，怎么排查？ | [01-wsl-memory-pressure-and-swap.md](linux/04-troubleshooting/01-wsl-memory-pressure-and-swap.md) | 待复习 |
+| 2026-12-19 | python | 底层原理 | 为什么 `python -m src.indexing.run` 能跑，直接运行文件却 `ModuleNotFoundError: No module named 'src'`？ | [01-python-m-flag-and-sys-path.md](python/02-mechanism/01-python-m-flag-and-sys-path.md) | 已掌握 |
+| 2026-12-19 | python | 工程实践 | pyproject.toml 里没写 python-dotenv，为什么 import 却能用？（直接依赖 vs 传递依赖） | [02-transitive-dependencies.md](python/03-engineering/02-transitive-dependencies.md) | 已掌握 |
 
 ## 复习方式建议
 

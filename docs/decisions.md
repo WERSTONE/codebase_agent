@@ -72,3 +72,43 @@
   bge-m3（约 2.2GB）/ e5-base（约 1.1GB），D10 若召回指标不佳优先换 `multilingual-e5-small`（384 维）并重建 collection。
 - **何时重试 GPU**：若 Qdrant 建库或批量编码成为瓶颈，再改 CUDA wheel、确认 `torch.cuda.is_available()`，
   用 `device="cuda"`、小 batch_size 监控显存。仅当长稳运行且不 OOM 才保留。
+
+## D2 · 2026-12-19
+
+### 1. 配置文件与 `.env` 加载
+
+- **决定**：`src/config.py` 用 `python-dotenv` 的 `load_dotenv()` + `os.getenv` 读取配置；
+  `python-dotenv` 在 `pyproject.toml` 显式中声明为直接依赖（`python-dotenv>=1.2.4`，`uv.lock` 同步更新）。
+- **理由/背景**：此前它能 import 只是因为 `pydantic-settings` 的传递依赖把它带进来（`python-dotenv>=1.2.2`）；
+  未声明的传递依赖不稳定，显式声明后契约清晰。`load_dotenv()` 必须放在 `Settings` 类定义之前，
+  类属性表达式在 class 定义时求值，放在后面会导致 `.env` 尚未加载、字段全部使用默认值。
+- **验证**：在 `/tmp` 目录 import `src.config` 后 `MYSQL_HOST` 仍从项目 `.env` 正确注入（python-dotenv 从调用源码目录向上查找 `.env`）；
+  若后续换用 `pydantic-settings` 的 `env_file`，需显式写项目根绝对路径，因为它是 cwd 相对。
+
+### 2. 时间字段统一约定
+
+- **决定**：`mtime` 与 `last_indexed_at` 全项目统一存 **naive 本地时间**（`datetime.fromtimestamp(st.st_mtime)` / `datetime.now()`），与 MySQL `DATETIME`（不带时区）一致。
+- **代价/注意**：不做跨时区迁移；若未来部署到其他时区需重新评估。`mtime` 仅做诊断展示，**不参与增量判断**（增量只比 `sha256`）。
+
+### 3. scanner 读取失败策略：fail fast
+
+- **决定**：`scan_repo` 对 `stat()` / 读取哈希过程中出现的 `OSError` 直接抛出，不静默跳过（review 时去掉了 `except OSError: continue`）。
+- **理由**：若扫描静默跳过读失败的文件，`fingerprint_store.compute_diff` 会把它当成「磁盘已无」归入 `deleted`，后续 D6/D9 清理会误删它的图节点与向量；读失败不能和已删除混淆。
+
+### 4. 增量 diff / 状态机约定
+
+- **决定**：
+  - `compute_diff` 是纯函数：`added`（库无）、`changed`（sha 不同或 `status != 'indexed'`：含 `failed` 重试与 `deleted` 后文件恢复）、`unchanged`（sha 相同且 `indexed`）、
+    `deleted`（库里有记录但磁盘没有的路径，语义是「待清理路径集合」，含此前清理失败的 `deleted` 记录）。
+  - `mark_failed` 同步写入最新 `sha256/size_bytes/mtime` 并把 `status='failed'`、写 `error_message`；下次扫描因 `status != 'indexed'` 进入 `changed` 重试（即使 sha 相同）。
+  - 删除流程：`mark_deleted` → 占位清理钩子 → 成功后 `delete_record`；清理失败保持 `deleted` 记录，下次扫描重新进入 `deleted` 列表重试。
+  - 每个写函数各自 `conn.commit()`；单文件处理失败不阻塞其它文件。
+- **验证结果**（`repos/flask`，表先 TRUNCATE）：
+  第一次 `added=83`；第二次 `added=0 changed=0 deleted=0 unchanged=83`；`touch` 后仍 `unchanged=83`；改 1 文件 `changed=1 unchanged=82`；
+  `--simulate-fail` 后库中该行 `status='failed'` + `error_message` 非空，再跑（不带 simulate）`changed=1` 重试恢复 `indexed`；删除 1 文件 `deleted=1` 且行被删除。
+  `simulate-fail` 仅在目标文件进入 `changed`/`added` 列表时触发。
+
+### 5. 运行入口命令
+
+- **决定**：统一用 `python -m src.indexing.run --repo repos/flask`（或 `uv run python -m src.indexing.run --repo repos/flask`）；
+  不使用 `uv run src/indexing/run.py`（直接跑文件时 `sys.path[0]` 是 `src/indexing`，绝对导入 `from src...` 报 `ModuleNotFoundError: No module named 'src'`，已实测）。
