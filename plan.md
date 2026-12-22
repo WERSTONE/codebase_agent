@@ -2,7 +2,7 @@
 
 **周期**：2026-12-18（D1）～ 2027-01-06（D20）  
 **架构文档**：[README.md](./README.md)（v1.2）  
-**当前进度**：D1 环境收口主体已完成（已迁移到 16GB 笔记本 WSL2；四中间件 compose 与镜像就绪；MySQL / LLM / Embedding 最小闭环验证通过），待完成八股、LeetCode 与首次 commit；随后进入 D2（scanner + 指纹表）。
+**当前进度**：D2 已完成并提交（`606cef4`）：scanner + `files` 指纹表 + 增量 diff 全部验收通过（首次 added=83，第二次 diff=0，touch 不变，改 1 文件 changed=1，failed 重试，删除清理）。八股与 LeetCode 押后集中做。下一步进入 D3（tree-sitter 解析函数元信息）。
 
 ---
 

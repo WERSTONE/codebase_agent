@@ -19,7 +19,7 @@
   - 实现 `process_file`（`--simulate-fail` 模拟失败）和 `clean_deleted` 两个占位钩子，后续 D3/D6/D9 接真实逻辑。
 - [X] 【验收】连续跑两次：第二次 diff=0；`touch` 文件后 diff 仍为 0；改 1 个文件后 diff=1；制造解析失败后状态为 `failed` 且下次仍会重试。
   - 已全部实测，数字见下方「验收记录」。
-- [ ] 收尾：commit + 日志。
+- [X] 收尾：commit + 日志。
 
 > 八股与 LeetCode 按用户安排押后集中做，不阻塞今日任务。
 
@@ -55,6 +55,7 @@
 
 - [python -m 与 sys.path：为什么直接运行文件找不到 src 包](../knowledge/python/02-mechanism/01-python-m-flag-and-sys-path.md)
 - [直接依赖与传递依赖：没声明的 python-dotenv 为什么能 import](../knowledge/python/03-engineering/02-transitive-dependencies.md)
+- [配置加载时机与类属性求值：load_dotenv 放后面为何读到默认值](../knowledge/python/02-mechanism/02-env-loading-order-and-class-attribute-eval.md)
 
 ### 遇到的问题与解决
 
@@ -74,4 +75,11 @@
 
 ### 今日 commit
 
-（待填写）
+- `606cef4 D2:scanner + 指纹表 + 增量diff`（已 push 到远程）
+
+### 明天第一件事
+
+- 进入 D3：先用最简 tree-sitter 示例打印 CST 根节点与 `function_definition` 范围，
+  再写 `src/indexing/ast_parser.py`（提取函数 `name` / `qualified_name` / `file_path` / `start_line` / `end_line` / 参数 / docstring），
+  并补 `tests/test_parser.py` 基础 case。
+- 提示词见 README 第 11.3 节；八股、LeetCode 按用户安排押后集中做。

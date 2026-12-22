@@ -60,7 +60,7 @@ docs/knowledge/
 | `databases/redis/` | 数据结构、单线程模型、过期淘汰、持久化、缓存问题 | 暂无 |
 | `databases/neo4j/` | 图模型、Cypher、约束与索引、MERGE 语义 | 暂无 |
 | `databases/qdrant/` | 向量、HNSW、payload 过滤、collection/维度 | 暂无 |
-| `python/` | 解释器、GIL、内存模型、asyncio、类型注解、打包与虚拟环境 | 3 篇 |
+| `python/` | 解释器、GIL、内存模型、asyncio、类型注解、打包与虚拟环境 | 9 篇 |
 | `git/` | 对象模型、分支、rebase/merge、忽略规则 | 2 篇 |
 | `llm/` | Transformer 基础、Embedding、结构化输出、RAG、引用与评测 | 1 篇 |
 | `architecture/` | 检索、图编排、缓存、API 设计、可观测性 | 暂无 |
@@ -80,6 +80,12 @@ docs/knowledge/
 | 2026-12-18 | linux | 排障与性能 | `code .` 后 WSL 卡死、感觉磁盘拉满，怎么排查？ | [01-wsl-memory-pressure-and-swap.md](linux/04-troubleshooting/01-wsl-memory-pressure-and-swap.md) | 待复习 |
 | 2026-12-19 | python | 底层原理 | 为什么 `python -m src.indexing.run` 能跑，直接运行文件却 `ModuleNotFoundError: No module named 'src'`？ | [01-python-m-flag-and-sys-path.md](python/02-mechanism/01-python-m-flag-and-sys-path.md) | 已掌握 |
 | 2026-12-19 | python | 工程实践 | pyproject.toml 里没写 python-dotenv，为什么 import 却能用？（直接依赖 vs 传递依赖） | [02-transitive-dependencies.md](python/03-engineering/02-transitive-dependencies.md) | 已掌握 |
+| 2026-12-19 | python | 底层原理 | `.env` 路径解析、`load_dotenv()` 调用时机、类属性何时求值、getenv 是否需要预缓存 | [02-env-loading-order-and-class-attribute-eval.md](python/02-mechanism/02-env-loading-order-and-class-attribute-eval.md) | 已掌握 |
+| 2026-12-20 | python | 基础概念 | AST / CST 是什么？tree-sitter 如何把 Python 源码变成可查询的树（节点、位置、栈遍历） | [01-ast-cst-and-tree-sitter.md](python/01-basics/01-ast-cst-and-tree-sitter.md) | 待复习 |
+| 2026-12-20 | python | 工程实践 | tree-sitter 怎么用？从 bytes 到 CST 再到读取节点的最小步骤 | [03-tree-sitter-basic-usage.md](python/03-engineering/03-tree-sitter-basic-usage.md) | 待复习 |
+| 2026-12-20 | python | 排障与性能 | tree-sitter 的 node.text 运行时能解码，Pylance 为何提示 decode 不是 None 的属性 | [01-tree-sitter-node-text-optional.md](python/04-troubleshooting/01-tree-sitter-node-text-optional.md) | 待复习 |
+| 2026-12-20 | python | 工程实践 | 没写过测试：pytest 怎么发现用例、怎么给 parse_file 写 4 个基础 case | [04-pytest-basics.md](python/03-engineering/04-pytest-basics.md) | 待复习 |
+| 2026-12-20 | python | 底层原理 | 绝对导入与相对导入：from src... 和 from .scanner... 什么时候能用 | [03-absolute-vs-relative-imports.md](python/02-mechanism/03-absolute-vs-relative-imports.md) | 待复习 |
 
 ## 复习方式建议
 
