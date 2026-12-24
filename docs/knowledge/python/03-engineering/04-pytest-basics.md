@@ -1,6 +1,6 @@
 # 标题：没写过测试，pytest 入门：怎么给 `parse_file` 写 4 个基础 case
 
-> 领域/分类：`python / 03-engineering` ｜ 来源问题：2026-12-20 ｜ 难度：入门 ｜ 状态：待复习
+> 领域/分类：`python / 03-engineering` ｜ 来源问题：2026-12-20（2026-12-21 补充输出百分比） ｜ 难度：入门 ｜ 状态：待复习
 > 前置知识：[tree-sitter 怎么用](03-tree-sitter-basic-usage.md)
 
 ## 1. 我当时的问题
@@ -111,6 +111,129 @@ E   assert 'change' == 'TestClass.change'
 
 左边是实际值，右边是期望值；先看哪条 assert、再看实际值，回到 `ast_parser.py` 对应逻辑排查。
 
+### 3.7 pytest 输出里的百分比是什么
+
+运行 `uv run pytest` 时出现：
+
+```text
+tests/test_calls.py ........                                     [ 66%]
+tests/test_parser.py ....                                        [100%]
+```
+
+这里的 `66%` 是 pytest 的**执行进度百分比**，不是通过率：
+
+- 本次共收集 12 个用例；
+- `test_calls.py` 有 8 个，跑完时 `8 / 12 ≈ 66.7%`，显示 `66%`；
+- 接着跑 `test_parser.py` 的 4 个，`12 / 12 = 100%`。
+
+只要最终有失败，pytest 会单独列 `FAILED` 并返回非零退出码；全部通过时显示 `12 passed`。
+所以 `66%` 只是“跑完到哪里了”，不是“只有 66% 通过”。
+
+### 3.8 测试函数的 `tmp_path` 参数为什么不用自己传？
+
+例如测试写：
+
+```python
+def test_build_name_index(tmp_path):
+    repo = tmp_path / "repo"
+    ...
+```
+
+运行 `pytest` 时并没有人手动给 `tmp_path` 传参数，但测试能运行。原因是：
+
+- pytest 收集到测试函数后，会检查它的**参数签名**；
+- 参数名 `tmp_path` 匹配 pytest 内置 **fixture** 的名字；
+- pytest 在调用测试函数前先创建这个 fixture 的值，再按参数名注入进去，等价于：
+  ```text
+  pytest 内部调用：test_build_name_index(tmp_path=Path("/tmp/pytest-of-.../test_build_name_index0"))
+  ```
+- 所以测试函数签名里的参数不是让调用方传的，而是 fixture 名；
+- fixture 默认作用域是 `function`：每个测试拿到独立临时目录，互不污染；
+- `tmp_path` 返回的是 `pathlib.Path`，目录已存在，可直接 `/` 拼文件路径；
+- 普通辅助函数（如 `_parse(source)`）不是测试函数，pytest 不会注入，得由测试自己调用并传参；
+- 除 `tmp_path` 外还可以用 `@pytest.fixture` 自定义 fixture。
+
+如果自己在 Python 里直接写 `test_build_name_index()` 调用而不传参，就会 `TypeError: missing 1 required positional argument`；
+但 pytest 运行不是直接无参调用，而是先解析 fixture 再注入。
+
+### 3.9 fixture 是什么？
+
+#### 最浅版（先只看这一小段）
+
+1. Python 普通函数要几个参数，调用时就要传几个：
+   `def f(x): ...` 必须写 `f(123)` 才能跑。
+2. pytest 的测试函数本来不带参数：`def test_xxx(): ...`，pytest 直接调用它。
+3. 如果你写了 `def test_xxx(tmp_path): ...`，正常情况下会少参数报错；
+   但 pytest 特殊处理：它看到参数名 `tmp_path`，就自己建一个临时文件夹，调用时自动传进去。
+4. **fixture 就是“pytest 看到这个名字后会自动准备好的东西”**。
+   `tmp_path` 是 pytest 自带的 fixture，所以不用我们准备。
+5. 自己也能造：给普通函数加 `@pytest.fixture`，然后在测试括号里写这个函数名；
+   pytest 会先调用它，把返回值传给测试。
+
+---
+
+#### 完整一点的解释
+
+Fixture 可以理解成 pytest 的「**测试前置准备/测试资源的声明式工厂**」：
+
+- 一个用 `@pytest.fixture` 装饰的普通函数，或者 pytest 内置的 fixture（如 `tmp_path`）；
+- 测试函数在参数列表里写 fixture 名字，pytest 就负责调用它并把结果注入进来；
+- fixture 可以在测试前准备数据/目录/服务，也可以用 `yield` 在测试后做清理；
+- fixture 可以依赖其他 fixture，按名字形成依赖链。
+
+最小自定义示例：
+
+```python
+import pytest
+
+@pytest.fixture
+def sample_source() -> bytes:
+    return b"def f():\n    pass\n"
+
+def test_parse_sample(sample_source):
+    assert b"def f" in sample_source
+```
+
+带清理的 `yield` fixture：
+
+```python
+@pytest.fixture
+def temp_file(tmp_path):
+    p = tmp_path / "sample.py"
+    p.write_text("def f():\n    pass\n", encoding="utf-8")
+    yield p
+    # yield 之后的代码在测试结束后执行（清理）
+    p.unlink()
+```
+
+fixture 也可以组合使用：
+
+```python
+@pytest.fixture
+def repo_dir(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    return repo
+```
+
+常用内置 fixture：
+
+| fixture | 作用 |
+|---|---|
+| `tmp_path` | 每个测试独立的临时目录 `Path` |
+| `monkeypatch` | 临时修改环境变量/属性/字典后自动恢复 |
+| `capsys` | 捕获 stdout/stderr 输出 |
+| `caplog` | 捕获日志 |
+| `request` | 访问当前测试/fixture 的上下文 |
+
+作用域默认是 `function`（每个测试重新创建）；可设 `scope="module"` / `"session"` 等跨测试复用，但共享可变状态要小心。
+多个测试共用的 fixture 通常放 `conftest.py`；本项目后面写 fake LLM / fake Embedding provider 时适合用 fixture 管理。
+
+与普通辅助函数对比：
+
+- `def _parse(source): ...` 是普通函数，测试内部自己调用、自己传参；
+- `def test_x(tmp_path): ...` 中 `tmp_path` 是 fixture 名，pytest 解析参数后自动注入并管理生命周期。
+
 ## 4. 与本项目的关系
 
 - `tests/test_parser.py`：D3 要求至少 4 个 case（普通函数、嵌套函数、类方法、语法错误容忍），
@@ -129,6 +252,9 @@ E   assert 'change' == 'TestClass.change'
 2. `assert` 失败时，pytest 如何显示期望值与实际值？
 3. 为什么测试里的多行源码要注意缩进和开头换行？对行号断言有什么影响？
 4. 为什么测试应调用 `parse_file` 而不是直接调用内部 `walk`？
+5. pytest 进度显示 `66%` 代表什么？怎样判断测试是否全部通过？
+6. `def test_x(tmp_path)` 中的 `tmp_path` 是谁传进来的？直接调用该函数不传参会怎样？
+7. fixture 是什么？普通辅助函数和 fixture 的本质区别是什么？`yield` fixture 的作用是什么？
 
 ## 7. 常见误区 / 面试追问
 
@@ -136,3 +262,4 @@ E   assert 'change' == 'TestClass.change'
 - 忘记 `.encode()`：`parse_file` 要 `bytes`，直接传 `str` 会在 tree-sitter 处失败。
 - 多行字符串缩进没处理，源码变成带缩进的模块，导致 `start_line` 差 1 或解析出错。
 - 断言写得太宽（只 `assert result`）或不检查实际字段，测试通过但契约没锁定。
+

@@ -1,4 +1,7 @@
+"""D1 冒烟脚本：验证 MySQL 容器可连接并查询版本/当前库。"""
+
 import os
+
 import pymysql
 from dotenv import load_dotenv
 

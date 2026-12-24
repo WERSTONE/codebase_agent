@@ -2,7 +2,7 @@
 
 **周期**：2026-12-18（D1）～ 2027-01-06（D20）  
 **架构文档**：[README.md](./README.md)（v1.2）  
-**当前进度**：D2 已完成并提交（`606cef4`）：scanner + `files` 指纹表 + 增量 diff 全部验收通过（首次 added=83，第二次 diff=0，touch 不变，改 1 文件 changed=1，failed 重试，删除清理）。八股与 LeetCode 押后集中做。下一步进入 D3（tree-sitter 解析函数元信息）。
+**当前进度**：D3 已完成并提交（`8fb4a4b`）：`ast_parser.py`（tree-sitter 解析函数元信息）+ `tests/test_parser.py`（4 passed）；`repos/flask` 83 个 `.py` 解析出 1462 个函数，抽查 20/20 正确。八股与 LeetCode 押后集中做。下一步进入 D4（调用点提取 + name_index + 同文件调用）。
 
 ---
 

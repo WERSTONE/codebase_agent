@@ -1,3 +1,5 @@
+"""D1 冒烟脚本：本地加载 Embedding 模型，编码中文问句 + 英文代码并记录耗时/维度。"""
+
 import os
 import time
 

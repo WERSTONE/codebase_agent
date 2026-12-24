@@ -1,8 +1,16 @@
+"""MySQL 连接封装与 `files` 指纹表初始化。"""
+
 import pymysql
+
 from src.config import settings
 
 
 def get_connection() -> pymysql.connections.Connection:
+    """创建并返回一个 MySQL 连接。
+
+    使用 `DictCursor`，使查询结果以列名为 key 的字典返回，便于 `FingerprintRecord`
+    直接按字段名取值。
+    """
     return pymysql.connect(
         host=settings.mysql_host,
         port=settings.mysql_port,
@@ -15,6 +23,11 @@ def get_connection() -> pymysql.connections.Connection:
 
 
 def init_db(conn) -> None:
+    """幂等创建 `files` 表并提交事务。
+
+    表保存每个文件的路径、内容指纹（SHA-256）、大小、修改时间与索引状态；
+    `path` 唯一，供 D2 增量 diff 与失败/删除状态流转使用。
+    """
     with conn.cursor() as cur:
         cur.execute(
             """
@@ -30,5 +43,5 @@ def init_db(conn) -> None:
             ENGINE=InnoDB DEFAULT
             CHARSET=utf8mb4
             """
-            )
+        )
         conn.commit()

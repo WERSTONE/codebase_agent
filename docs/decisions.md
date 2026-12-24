@@ -112,3 +112,62 @@
 
 - **决定**：统一用 `python -m src.indexing.run --repo repos/flask`（或 `uv run python -m src.indexing.run --repo repos/flask`）；
   不使用 `uv run src/indexing/run.py`（直接跑文件时 `sys.path[0]` 是 `src/indexing`，绝对导入 `from src...` 报 `ModuleNotFoundError: No module named 'src'`，已实测）。
+
+## D4 · 2026-12-21
+
+### 1. 同文件调用过滤与解析口径
+
+- **过滤规则**（`ast_parser.extract_calls`）：
+  - 只保留函数 `body` 内的 `call`，模块顶层、类体、装饰器/默认参数表达式中的调用第一版跳过；
+  - 裸名字在 `dir(builtins)` 中（如 `print`、`len`）视为内置函数过滤；
+  - 简化的自调用过滤：当前函数短名等于 `callee_raw`（`f()` 内调 `f()`），或 `callee_raw` 为 `self.<当前方法>` / `cls.<当前方法>`；
+  - `call_graph_builder.resolve_call` 再兜底跳过解析出的 `callee == caller` 自环（如 `A.m` 内显式调 `A.m()`）。
+- **同文件解析规则**：
+  - 裸名字：在 `entry.functions` 精确匹配 → `same_file`；否则在 `entry.imports` → `unresolved_cross_file`；再否则 `unresolved_unknown`；
+  - `self.m` / `cls.m`：取 caller 的最长类前缀（`A.Inner.k` → `A.Inner`），拼 `类.m` 查函数表；找不到为 `unresolved_attribute`；
+  - 带点名字：先按 `qualified_name` 精确查（如 `A.m`）；否则首段是类 → `unresolved_attribute`，首段是 import 别名 → `unresolved_cross_file`，其他 → `unresolved_attribute`（如 `obj.method`）；
+  - 含 `(` 或 `[` 的复杂表达式 → `unresolved_dynamic`。
+- **不做的内容**：跨文件 import 解析留到 D5；不做类型推导/继承分析/动态调用，`obj.method()` 等保留为 unresolved。
+
+### 2. 同文件调用 precision 抽样
+
+- **指标口径**：从 JSONL 中 `resolution == "same_file"` 的边里均匀随机抽样 20 条，人工核对
+  「源码行确实是该调用、caller 确实是当前函数、callee 解析目标正确」，`precision = TP / 20`。
+- **抽样命令/参数**：`random.Random(2026).sample(same_file_edges, 20)`，按 `(file, line, caller, callee_raw)` 排序；
+  数据源 `data/d4_call_edges.jsonl`（flask `src` 包 24 个 `.py`，共 845 条记录，其中 `same_file=125`、
+  `unresolved_attribute=350`、`unresolved_cross_file=248`、`unresolved_dynamic=70`、`unresolved_unknown=52`）。
+- **结果**：20/20 正确，**precision = 1.00（20/20）**。
+- **样本明细**（全部 TP）：
+
+| # | 位置 | caller | callee_raw | 解析结果 |
+|---|---|---|---|---|
+| 01 | flask/app.py:1049 | Flask.full_dispatch_request | self.preprocess_request | Flask.preprocess_request |
+| 02 | flask/app.py:1053 | Flask.full_dispatch_request | self.handle_user_exception | Flask.handle_user_exception |
+| 03 | flask/app.py:1658 | Flask.wsgi_app | self.full_dispatch_request | Flask.full_dispatch_request |
+| 04 | flask/cli.py:424 | AppGroup.command.decorator | with_appcontext | with_appcontext |
+| 05 | flask/debughelpers.py:153 | explain_template_loading_attempts | _dump_loader_info | _dump_loader_info |
+| 06 | flask/json/tag.py:314 | TaggedJSONSerializer._untag_scan | self.untag | TaggedJSONSerializer.untag |
+| 07 | flask/json/tag.py:323 | TaggedJSONSerializer.dumps | self.tag | TaggedJSONSerializer.tag |
+| 08 | flask/sansio/app.py:325 | App.__init__ | self.make_aborter | App.make_aborter |
+| 09 | flask/sansio/app.py:475 | App.jinja_env | self.create_jinja_environment | App.create_jinja_environment |
+| 10 | flask/sansio/app.py:694 | App.template_filter.decorator | self.add_template_filter | App.add_template_filter |
+| 11 | flask/sansio/app.py:801 | App.template_global | self.add_template_global | App.add_template_global |
+| 12 | flask/sansio/blueprints.py:321 | Blueprint.register | self.make_setup_state | Blueprint.make_setup_state |
+| 13 | flask/sansio/blueprints.py:466 | Blueprint.app_template_filter | self.add_app_template_filter | Blueprint.add_app_template_filter |
+| 14 | flask/sansio/blueprints.py:638 | Blueprint.teardown_app_request | self.record_once | Blueprint.record_once |
+| 15 | flask/sansio/scaffold.py:309 | Scaffold.query | self._method_route | Scaffold._method_route |
+| 16 | flask/sansio/scaffold.py:661 | Scaffold.register_error_handler | self._get_exc_class_and_code | Scaffold._get_exc_class_and_code |
+| 17 | flask/sessions.py:373 | SecureCookieSessionInterface.save_session | self.get_signing_serializer | SecureCookieSessionInterface.get_signing_serializer |
+| 18 | flask/templating.py:71 | DispatchingJinjaLoader._get_source_explained | self._iter_loaders | DispatchingJinjaLoader._iter_loaders |
+| 19 | flask/templating.py:91 | DispatchingJinjaLoader._get_source_fast | self._iter_loaders | DispatchingJinjaLoader._iter_loaders |
+| 20 | flask/testing.py:216 | FlaskClient.open | self._copy_environ | FlaskClient._copy_environ |
+
+- **误判原因**：本次 20 条样本中未发现误判（0 FP）；不代表所有边无误判。已知风险：
+  - 内置同名遮蔽会被简化过滤误删（漏检，不影响已产出边的 precision）；
+  - 类方法中裸名 `m()` 被简化规则当作自调用过滤（漏检风险）；
+  - `self.m()` 假定 `self` 是当前类实例（若约定被破坏或动态替换属性可能误判）；
+  - 同名嵌套函数/局部变量遮蔽同名模块函数时，裸名字解析可能误判。
+- **已知漏检原因**：默认参数/装饰器表达式（默认参数被跳过）、跨文件 import（248 条 unresolved_cross_file）、
+  无类型推导的 `obj.method()`（350 条 unresolved_attribute 中大部分）、动态/复杂调用（70 条 unresolved_dynamic）、
+  同文件找不到的裸名字（52 条 unresolved_unknown）、继承/super()/getattr/别名链/动态 import。
+

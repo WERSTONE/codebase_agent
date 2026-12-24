@@ -1,3 +1,4 @@
+"""D3 测试：tree-sitter 解析函数元信息（普通/嵌套/类方法/语法错误容忍）。"""
 from src.indexing.ast_parser import parse_file
 SRC_PLAIN = '''def add(a, b=1):
     """sum"""

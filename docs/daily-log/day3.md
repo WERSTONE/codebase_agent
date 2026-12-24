@@ -6,7 +6,7 @@
 - [X] 【手敲】`src/indexing/ast_parser.py`：遍历 CST，用栈维护当前函数；提取 `name`、`qualified_name`（含 `Class.method`）、`file_path`、`start_line`、`end_line`、参数、docstring。
 - [X] 【手敲】`tests/test_parser.py`：至少 4 个基础 case（普通函数、嵌套函数、类方法、语法错误容忍）。
 - [X] 【验收】解析 `flask`，人工抽查 20 个函数的名称与起止行，记录准确率。
-- [ ] 收尾：commit + 日志。
+- [X] 收尾：commit + 日志。
 
 > 八股（索引失效场景）与 LeetCode 按用户安排押后集中做，不阻塞今日任务。
 
@@ -84,4 +84,4 @@
 
 ### 今日 commit
 
-- （待填）
+- `8fb4a4b D3: tree-sitter 解析函数元信息`（已 push）
