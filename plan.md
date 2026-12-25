@@ -2,7 +2,7 @@
 
 **周期**：2026-12-18（D1）～ 2027-01-06（D20）  
 **架构文档**：[README.md](./README.md)（v1.2）  
-**当前进度**：D3 已完成并提交（`8fb4a4b`）：`ast_parser.py`（tree-sitter 解析函数元信息）+ `tests/test_parser.py`（4 passed）；`repos/flask` 83 个 `.py` 解析出 1462 个函数，抽查 20/20 正确。八股与 LeetCode 押后集中做。下一步进入 D4（调用点提取 + name_index + 同文件调用）。
+**当前进度**：D4 已完成并提交（`5b71e08`）：调用点提取 + `name_index.py` + `call_graph_builder.py` 同文件解析；30 passed；flask `src` 24 个 `.py` 产出 845 条调用记录（same_file=125），抽 20 条人工标注 precision=1.00（20/20）；`data/d4_call_edges.jsonl` 已生成（gitignore）。八股与 LeetCode 押后集中做。下一步进入 D5（跨文件解析 + 覆盖率 + M1）。
 
 ---
 

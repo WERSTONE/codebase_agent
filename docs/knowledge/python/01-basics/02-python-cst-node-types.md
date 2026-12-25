@@ -108,6 +108,7 @@ def outer():
 | `default_parameter` | 默认参数 `x=make_default()` | `name`、`value` |
 | `import_statement` | `import os` / `import a.b as c` | `name` |
 | `import_from_statement` | `from a import b as c` | `module_name`、`name` |
+| `future_import_statement` | `from __future__ import annotations`（Python 文法单独节点类型） | `name` |
 | `aliased_import` | `import x as y` / `from a import b as c` 中的 `x as y` | `name`、`alias` |
 | `dotted_name` | 点分名字 `collections.abc` | 子 `identifier` |
 | `relative_import` | 相对导入 `.globals` / `..ctx` | `import_prefix`、`dotted_name` |
@@ -172,6 +173,25 @@ Python 语义上容易记混的点：
 - `import a.b as ab` 把 `ab` 绑定到模块 `a.b`；
 - `from a import b as c` 把本地名 `c` 绑定到 `a.b`（`a` 这个模块名本身不绑定）；
 - `from .x import y` 是相对导入，`x` 是相对当前包的子模块，需要包上下文才能算出绝对模块名。
+
+### 3.5.1 判断节点类型用 `node.type`，不要用 `child_by_field_name`
+
+常见错误是：
+
+```python
+if node.child_by_field_name("name") == "import_statement":   # 错
+```
+
+`child_by_field_name("name")` 返回的是 **Node 或 None**，不是节点类型字符串；
+判断种类必须用 `node.type == "import_statement"`、`child.type == "dotted_name"`。
+
+另外两个容易混淆的结构细节：
+
+- `import_statement` 可有多个并列子节点（`import os, sys as system`），
+  `child_by_field_name("name")` 只会取到第一个，要遍历 `named_children`；
+- `from ... import ...` 的 `named_children` 第一个是 `module_name` 节点，后面的才是导入项；
+- `import_from_statement` 是模块顶层节点，和 `import_statement` 是兄弟关系，不是它的子节点；
+- `from __future__ import annotations` 的节点类型是 `future_import_statement`。
 
 ### 3.6 字段名 vs 子节点顺序
 

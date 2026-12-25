@@ -63,6 +63,8 @@ def module_name_from_path(file_path: str, root: str) -> str:
     """
     p = Path(file_path)
     r = Path(root)
+    if not is_within_root(file_path, root):
+        raise ValueError(f"{file_path} is outside root {root}")
     rel = p.relative_to(r).with_suffix("").parts
     if rel[-1] == "__init__":
         rel = rel[:-1]
@@ -242,3 +244,33 @@ def parse_node(node: Node, stack: list, results: list[ClassInfo], file_path: str
     else:
         for child in node.named_children:
             parse_node(child, stack=stack, results=results, file_path=file_path)
+
+
+def is_within_root(file_path: str, root: str) -> bool:
+    """判断 file_path 是否位于 root 目录之内（用于过滤包外文件）。
+
+    Args:
+        file_path: 待判断的文件路径（可为相对路径）。
+        root: 根目录路径。
+
+    Returns:
+        True 表示 file_path 在 root 目录内，否则 False。
+    """
+    p = Path(file_path).resolve()
+    r = Path(root).resolve()
+    return p.is_relative_to(r)
+
+
+def indexed_top_packages(index: NameIndex) -> set[str]:
+    """返回索引中出现的所有顶层包名。
+
+    Args:
+        index: 名称索引。
+
+    Returns:
+        顶层包名集合，如 {"flask"}。
+    """
+    res = set()
+    for module in index.modules.keys():
+        res.add(module.split(".")[0])
+    return res

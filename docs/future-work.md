@@ -118,3 +118,4 @@
 - 架构取舍：[docs/decisions.md](decisions.md)
 - 已知边界：`docs/limitations.md`（D7 初稿、D18 定稿）
 - 指标基线：`docs/benchmark.md`（D10 / D11 / D17 更新）
+- 简历包装与岗位向打磨清单：`docs/resume-polish.md`（D20 完成后使用）

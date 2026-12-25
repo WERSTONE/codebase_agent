@@ -34,6 +34,7 @@ def run():
             "line": 5,
             "callee": "helper",
             "callee_file": mod_file,
+            "callee_module": "pkg.mod",
             "resolution": "same_file",
         }
     ]
@@ -60,6 +61,7 @@ def test_self_method_call_resolves_to_class_method(tmp_path):
     assert edge["line"] == 6
     assert edge["callee"] == "A.helper"
     assert edge["callee_file"] == mod_file
+    assert edge["callee_module"] == "pkg.mod"
     assert edge["resolution"] == "same_file"
 
 
@@ -170,8 +172,10 @@ def run(obj):
     by_raw = {edge["callee_raw"]: edge for edge in edges}
 
     assert by_raw["obj.method"]["resolution"] == "unresolved_attribute"
-    assert by_raw["mod.func"]["resolution"] == "unresolved_cross_file"
-    assert by_raw["imported_fn"]["resolution"] == "unresolved_cross_file"
+    # D5：os 不在索引且顶层包不匹配 -> 外部库
+    assert by_raw["mod.func"]["resolution"] == "unresolved_external"
+    # D5：相对导入指向同顶层包 pkg 但模块未索引 -> 导入目标缺失
+    assert by_raw["imported_fn"]["resolution"] == "unresolved_import_missing"
     assert by_raw["items[0]"]["resolution"] == "unresolved_dynamic"
     assert by_raw["missing"]["resolution"] == "unresolved_unknown"
 
@@ -180,6 +184,7 @@ def run(obj):
         assert edge["file"] == mod_file
         assert edge["callee"] is None
         assert edge["callee_file"] is None
+        assert edge["callee_module"] is None
 
 
 def test_filtered_builtin_and_self_calls_are_not_emitted(tmp_path):

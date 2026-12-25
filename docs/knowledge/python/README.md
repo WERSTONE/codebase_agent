@@ -1,6 +1,6 @@
 # Python · 学习地图
 
-> 对应目录：`docs/knowledge/python/` ｜ 最后更新：2026-12-21
+> 对应目录：`docs/knowledge/python/` ｜ 最后更新：2026-12-22
 
 ## 这个领域在本项目中用在哪
 
@@ -33,12 +33,14 @@
 | 03 | [tree-sitter 怎么用：从字节到 CST、再到读取节点的五步](03-engineering/03-tree-sitter-basic-usage.md) | 待复习 |
 | 04 | [没写过测试，pytest 入门：怎么给 parse_file 写 4 个基础 case（含输出百分比、fixture 与 tmp_path）](03-engineering/04-pytest-basics.md) | 待复习 |
 | 05 | [D4 从调用点到调用边：总体拆解、所需 Python 语法与易错点](03-engineering/05-d4-call-extraction-pipeline.md) | 待复习 |
+| 06 | [list.sort() 为什么返回 None？sorted / sort / key 与元组排序](03-engineering/06-sort-in-place-vs-sorted-and-key.md) | 已掌握 |
 
 ### 04-troubleshooting · 排障与性能
 
 | 编号 | 文档 | 状态 |
 |---|---|---|
 | 01 | [tree-sitter 的 node.text 运行时能解码，Pylance 却提示「decode 不是 None 的已知属性」](04-troubleshooting/01-tree-sitter-node-text-optional.md) | 待复习 |
+| 02 | [IDE 报「函数必须在所有代码路径上返回值」是什么问题？](04-troubleshooting/02-function-must-return-on-all-paths.md) | 待复习 |
 
 ## 推荐阅读顺序
 
@@ -53,7 +55,9 @@
 9. `03-engineering/03-tree-sitter-basic-usage.md`
 10. `03-engineering/04-pytest-basics.md`
 11. `03-engineering/05-d4-call-extraction-pipeline.md`
-12. `04-troubleshooting/01-tree-sitter-node-text-optional.md`
+12. `03-engineering/06-sort-in-place-vs-sorted-and-key.md`
+13. `04-troubleshooting/01-tree-sitter-node-text-optional.md`
+14. `04-troubleshooting/02-function-must-return-on-all-paths.md`
 
 ## 跨领域关联
 

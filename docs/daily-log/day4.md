@@ -7,7 +7,7 @@
 - [X] 【手敲】`src/indexing/call_graph_builder.py`：先解析同文件调用，输出统一三元组 JSONL 到 `data/`（gitignore）。
 - [X] 【手敲】精度标注：抽 20 条人工标注，算 precision，把误判原因写入 `docs/decisions.md`。
 - [X] 【验收】同文件调用 precision 有数字；能说明过滤规则与漏检原因。
-- [ ] 收尾：commit + 日志。
+- [X] 收尾：commit + 日志。
 
 > 八股（事务隔离级别、脏读/不可重复读/幻读）与 LeetCode 按用户安排押后集中做，不阻塞今日任务。
 
@@ -68,6 +68,7 @@
 - [pytest 测试函数的 `tmp_path` 参数为什么不用手动传？fixture 注入机制](../knowledge/python/03-engineering/04-pytest-basics.md)
 - [fixture 是什么？pytest 测试资源工厂、依赖注入、yield 清理与作用域](../knowledge/python/03-engineering/04-pytest-basics.md)
 - [模块、包与 import 绑定语义：多种 import 写法、相对导入、import * 为什么先跳过](../knowledge/python/02-mechanism/04-module-package-and-import-binding.md)
+- [IDE 报「函数必须在所有代码路径上返回值」是什么问题？](../knowledge/python/04-troubleshooting/02-function-must-return-on-all-paths.md)
 
 ### 遇到的问题与解决
 
@@ -76,6 +77,17 @@
 - `call` 分支曾把 `("function", node_func)` 压栈，且只在 `node_name` 存在时递归，导致 `outer(inner())`
   漏掉内层调用；修正：call 是表达式不改变作用域栈，记录/过滤后继续递归它的 `named_children`。
 - 补充内置函数与自调用过滤后，`test_self_builtin` / `test_class_method` 通过（12 passed）。
+- `module_name_from_path` 误把 `r = Path(file_path)`（应为 `Path(root)`），导致 `relative_to` 自己得到 `.` 后 `with_suffix` 报错。
+- `parse_imports` 首版把 `child_by_field_name("name")` 当节点类型判断，且把 `import_from_statement` 当成 `import_statement` 的子节点；
+  修正：用 `node.type` 判断类型、顶层 `if/elif` 分别处理两类语句、`from` 先算来源模块再统一遍历导入项；
+  另外补齐 `return bindings` 与 `alias.text.decode()`（漏括号会拿到方法对象）。
+- `parse_current_cls` 首版在循环内提前 `return ""` 且从完整 caller 开始试；修正：找到才 return，全部试完再返回空，按从长到短类前缀取最长匹配。
+- `resolve_call` 的 unresolved 分类曾全写成 `unresolved_attribute`，漏区分 `unresolved_cross_file`（import 别名/跨文件）、`unresolved_unknown`（同文件找不到）。
+- IDE 报「函数必须在所有代码路径上返回值」：`if/elif` 链最后是 `elif "." not in callee_raw:` 没有 `else` 兜底，
+  静态类型检查器认为可能 fallthrough 返回 `None`；改成 `else:` 后消除（见知识文档）。
+- `test_build_name_index` 预期集合漏了函数 `outer` 本身（只写了 `outer.inner`），已修正测试预期。
+- `from __future__ import annotations` 在 tree-sitter 中是 `future_import_statement`，不是 `import_from_statement`；
+  因此 import 别名解析自然跳过它，测试也能保持 `{}`。
 
 ### 八股主题
 
@@ -87,4 +99,4 @@
 
 ### 今日 commit
 
-- （待填）
+- `5b71e08 D4: 调用点提取 + 名称索引 + 同文件调用图`

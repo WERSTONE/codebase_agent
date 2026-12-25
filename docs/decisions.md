@@ -171,3 +171,101 @@
   无类型推导的 `obj.method()`（350 条 unresolved_attribute 中大部分）、动态/复杂调用（70 条 unresolved_dynamic）、
   同文件找不到的裸名字（52 条 unresolved_unknown）、继承/super()/getattr/别名链/动态 import。
 
+
+## D5 · 2026-12-22
+
+### 1. M1/D5 索引范围：只索引包根下的可导入文件
+
+- **决定**：以**可导入包根**为 `root`（flask 为 `repos/flask/src`），只索引 `root` 下的 `.py` 文件；
+  包外文件（`tests/`、`examples/`、`docs/conf.py`）不在 D5 范围，显式过滤并打印跳过数量。
+- **理由**：模块名必须和源码里的 import 字符串对得上。flask 是 src-layout，`src/flask/__init__.py` 存在，
+  用 `root=repos/flask/src` 得到 `flask.app` / `flask.globals`，与 `from flask.globals import ...` 完全一致；
+  若用仓库根做 root 会得到 `src.flask.app`，所有 import 都对不上。整仓 83 个 `.py` 里仅 24 个属于 `src/flask`。
+- **代价 / 边界**：`tests/` 与 `examples/` 中的调用边不统计（写进 limitations）；`module_name_from_path`
+  对不在 root 下的路径显式抛 `ValueError`，避免静默算出错误模块名；root 由调用方显式传入
+  （`--root` / 函数参数），不做自动探测（避免把 `tests/test_apps/*` 的 `__init__.py` 误判成包根）。
+
+### 2. 跨文件解析的 resolution 分类与判定规则
+
+- **resolved（3 类）**：
+  - `same_file`：D4 原有逻辑（同文件优先，不受 import 影响）；
+  - `cross_file_import`：`from m import f [as g]` 后的裸名 `f()` / `g()`；
+  - `cross_file_module_attr`：`import m [as a]` 后的 `m.f()` / `a.f()`（**仅 2 段**）。
+- **unresolved（按原因细分，便于说清覆盖率口径）**：
+  - 保留 D4：`unresolved_attribute`（`obj.method` 等）、`unresolved_dynamic`（含 `(`/`[` 的复杂表达式）、
+    `unresolved_unknown`（同文件找不到且不是 import 来的）、`unresolved_cross_file`（兜底：import 形态但不在上述可解析形态，如 `from x import *`、`import a.b` 未绑定到模块本身）；
+  - 新增：`unresolved_external`（目标模块不在索引，且目标顶层包 ≠ 任一已索引模块的顶层包，如 `os`/`click`/`werkzeug`）；
+    `unresolved_import_missing`（目标模块不在索引但同顶层包，如相对导入指向未索引模块，或模块在索引但符号不存在）；
+    `unresolved_not_function`（符号存在但是类/变量/子模块，如 `Flask(...)`、`request`）；
+    `unresolved_chain`（3 段及以上，如 `a.b.f()`、`alias.Class.method()`）。
+- **判定顺序**：同文件层（D4）先跑；只有返回 `unresolved_cross_file` 时才进入跨文件层。
+  模块别名（`target_symbol is None`）只接受 2 段调用；`target_symbol` 非空只接受裸名调用。
+  符号查找：先在 `functions`，再在 `classes` → 非函数的已有符号判 `unresolved_not_function`；都不在 → `unresolved_import_missing`。
+- **为什么区分 external**：外部库函数不可能在仓内建边，把它们混进「解析失败」会低估内部覆盖率，
+  也让 unresolved 分布失去指导意义（要不要继续写解析器，看的是仓内未解析）。
+
+### 3. 跨文件调用边的标识口径
+
+- **决定**：JSONL 保留 D4 全部字段（`caller/callee_raw/file/line/callee/callee_file/resolution`），
+  **新增 `callee_module`**；`callee` 仍是「目标模块内的 qualified_name」（如 `Flask.full_dispatch_request`），
+  `callee_file` 是目标文件绝对路径。
+- **取值**：`same_file` 时 `callee_module` = 当前模块；跨文件时 = 目标模块；未解析时为 `null`。
+- **理由**：调用边唯一键应为 `(module, qualified_name)`；`callee` 保持模块内名字便于人工核对源码。
+  D6 写 Neo4j 时再用 `f"{callee_module}:{callee}"` 作为全局 `qualified_name`（满足 UNIQUE 约束）。
+- **代价**：D4 的 JSONL schema 增一列（向后兼容，读取方可忽略）；D4 测试里断言完整记录的用例需补字段。
+
+### 4. 覆盖率指标口径（D5 / M1）
+
+- **total**：`extract_calls` 过滤内置函数与自调用后的调用点总数 = JSONL 记录数（含 unresolved）。
+- **resolved**：`same_file + cross_file_import + cross_file_module_attr`。
+- **两个覆盖率**（都写入 `data/index_stats.json`）：
+  - `coverage = resolved / total`（含外部库调用的总覆盖率，偏保守）；
+  - `internal_coverage = resolved / (total - unresolved_external)`（仓内可解析覆盖率，对应计划里
+    「直接 import 场景目标 ≥ 0.6」的口径）。
+- **分别输出**：`same_file` 与 `cross_file` 数量、`resolution_counts`、`unresolved_counts`（按原因）、
+  `unresolved_share`（各原因占 total 比例，2 位小数占比在文档里展示）。
+- **修正 D4 分类**：`test_unresolved_reasons_are_preserved` 里 `os.func()` 与相对导入 `.other` 的预期
+  随分类细化更新为 `unresolved_external` / `unresolved_import_missing`（预期变化，非回归）。
+
+### 5. D5 验证结果（2026-12-22，flask `src` 包）
+
+- **测试**：`uv run pytest -q`（或 `.venv/bin/python -m pytest -q`）= **46 passed**（D4 30 + 跨文件 11 + 统计 2 + 查询 3）。
+- **范围口径**：`--repo repos/flask --root repos/flask/src` → `files=24`、`skipped_outside_package=59`（83 = 24 + 59，与 D4 基线一致）；
+  `modules=24`、`functions=363`、`classes=53`（与 D4 冒烟数字一致）。
+- **产物**：`data/functions.jsonl`（363 行）、`data/call_edges.jsonl`（845 行）、`data/index_stats.json`；
+  均为 gitignore 的输出产物，可复跑命令：
+  `.venv/bin/python -m src.indexing.build_index --repo repos/flask --root repos/flask/src --out-dir data`。
+- **调用边总数守恒**：`total=845`，与 D4 相同（D5 只重分类，不新增/丢失调用点）。
+- **解析结果与覆盖率**：
+  - `resolved=141`（`same_file=125` + `cross_file=16`），`unresolved=704`；
+  - `coverage = 141/845 = 0.1669`；`internal_coverage = 141/(845-112) = 0.1924`（分子/分母口径见 §4）；
+  - `resolution_counts`：`same_file=125`、`cross_file_import=16`、`cross_file_module_attr=0`、
+    `unresolved_attribute=408`、`unresolved_external=112`、`unresolved_dynamic=70`、
+    `unresolved_chain=55`、`unresolved_unknown=52`、`unresolved_not_function=7`、`unresolved_import_missing=0`。
+  - `unresolved_share`（占 total）：attribute 0.4828、external 0.1325、dynamic 0.0828、chain 0.0651、unknown 0.0615、not_function 0.0083。
+- **D4 → D5 账目**：D4 的 248 条 `unresolved_cross_file` 全部被拆分：16 → `cross_file_import`（已解析）、
+  112 → `unresolved_external`、55 → `unresolved_chain`、7 → `unresolved_not_function`、58 → `unresolved_attribute`；
+  D4 其余类别（same_file 125 / attribute 350 / dynamic 70 / unknown 52）不变（attribute 净增 58）。
+- **为什么 `cross_file` 只有 16、且没有 `cross_file_module_attr`**：flask 源码几乎全部用
+  `from .helpers import ...` 形态；`import 模块` 形态多为外部库（`os` / `inspect` / `weakref` / `click` 等）
+  或链式调用（`os.path.join`），因此解析成功的跨文件边全是 `from ... import` 形态；
+  外部库调用占 112 条被单列为 `unresolved_external`。
+- **`unresolved_chain` 构成**：55 条全部是外部模块多级属性（`os.path.join` 44、`importlib.*` 7、`sys.*` 2、`werkzeug.*` 2）；
+  **仓内多级链 0 条**——若要继续提高覆盖率，优先级是 `unresolved_attribute`（408，主要是 `obj.method()`/`self.config.get` 无类型推导与 `cli.*`），
+  而不是 chain。
+- **资产 credibility（precision）**：
+  - `same_file`：沿用 D4 抽样 `20/20 = 1.00`（本轮重跑产物字段只增 `callee_module`，同文件解析逻辑未改）；
+  - `cross_file`：flask 共 16 条 `cross_file_*` 边**全量人工核对**（文件:行 → 源码调用 → 目标模块函数存在性），
+    16/16 正确，**precision = 1.00**；示例：`flask/app.py:408 Flask.send_static_file -> send_from_directory`
+    → `flask.helpers.send_from_directory`（函数在 helpers.py:543 定义）、`flask/sansio/app.py:516 -> find_package`
+    → `flask.sansio.scaffold.find_package`（scaffold.py:762）。
+- **`data/call_edges.jsonl` 字段**：`caller / callee_raw / file / line / callee / callee_file / callee_module / resolution`
+  共 8 字段（原 7 字段兼容，新增 `callee_module`：same_file 填当前模块、跨文件填目标模块、unresolved 为 `null`）。
+- **M1 查询验证**（`python -m src.indexing.query`）：
+  - `--function get_debug_flag --direction callers` → 4 条（`flask/app.py:723`、`flask/cli.py:369/972`、`flask/sansio/app.py:493`），均为 `cross_file_import`；
+  - `--function Flask.run --direction callees` → 13 条（含 `cross_file_import`、`unresolved_external`、`unresolved_attribute`、`unresolved_unknown` 与 `unresolved_chain` 混合），未解析边正常保留。
+- **已知限制（D5 范围）**：
+  - 仅索引包根（`src/flask`，24 个文件），`tests/`、`examples/`、`docs/` 共 59 个文件不在统计范围；
+  - 仅解析直接 import 两种形态；`import a.b` 后 `a.b.f()`（三段）、`from m import f` 后 `f.attr()`、别名链/星号导入/动态 import/类型推导均不做（见上述 unresolved 分类）；
+  - `lookup_import_target` 对「模块在索引、符号缺失」与「模块不存在但顶层包在索引」统一记 `unresolved_import_missing`；
+  - `unresolved_external` 依赖「顶层包名不在索引顶层包集合」判断（flask 场景准确；若仓库存在与外部库同名的本地包可能误分）。

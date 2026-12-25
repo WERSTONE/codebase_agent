@@ -446,6 +446,8 @@ streamlit run src/app.py
 - 多仓库、权限与索引隔离。
 
 > 更完整的后 v1 产品化设想（多仓库、GitHub 订阅自动解析、多语言、仓库智析类产品化功能及决策清单）见 [docs/future-work.md](./docs/future-work.md)。主线 D1–D20 完成后再评估，不影响当前计划。
+>
+> 主线完成后的简历包装、岗位向（AI 应用 / 后端平台）打磨清单与计划覆盖情况见 [docs/resume-polish.md](./docs/resume-polish.md)。
 
 ---
 

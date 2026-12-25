@@ -60,7 +60,7 @@ docs/knowledge/
 | `databases/redis/` | 数据结构、单线程模型、过期淘汰、持久化、缓存问题 | 暂无 |
 | `databases/neo4j/` | 图模型、Cypher、约束与索引、MERGE 语义 | 暂无 |
 | `databases/qdrant/` | 向量、HNSW、payload 过滤、collection/维度 | 暂无 |
-| `python/` | 解释器、GIL、内存模型、asyncio、类型注解、打包与虚拟环境 | 12 篇 |
+| `python/` | 解释器、GIL、内存模型、asyncio、类型注解、打包与虚拟环境 | 14 篇 |
 | `git/` | 对象模型、分支、rebase/merge、忽略规则 | 2 篇 |
 | `llm/` | Transformer 基础、Embedding、结构化输出、RAG、引用与评测 | 1 篇 |
 | `architecture/` | 检索、图编排、缓存、API 设计、可观测性 | 暂无 |
@@ -93,6 +93,8 @@ docs/knowledge/
 | 2026-12-21 | python | 基础概念 | tree-sitter Python 里常见节点有哪些？D3/D4 到底在树里找什么 | [02-python-cst-node-types.md](python/01-basics/02-python-cst-node-types.md) | 待复习 |
 | 2026-12-21 | python | 工程实践 | D4 从调用点到调用边：总体拆解、所需 Python 语法与易错点 | [05-d4-call-extraction-pipeline.md](python/03-engineering/05-d4-call-extraction-pipeline.md) | 待复习 |
 | 2026-12-21 | python | 工程实践 | `obj.method()` 能静态解析吗？类型推导的分层实现与代价 | [05-d4-call-extraction-pipeline.md](python/03-engineering/05-d4-call-extraction-pipeline.md) | 待复习 |
+| 2026-12-21 | python | 排障与性能 | IDE 报「函数必须在所有代码路径上返回值」是什么问题？ | [02-function-must-return-on-all-paths.md](python/04-troubleshooting/02-function-must-return-on-all-paths.md) | 已掌握 |
+| 2026-12-22 | python | 工程实践 | `list.sort()` 为什么返回 None？`sorted` / `sort` / `key` 与元组排序 | [06-sort-in-place-vs-sorted-and-key.md](python/03-engineering/06-sort-in-place-vs-sorted-and-key.md) | 已掌握 |
 
 ## 复习方式建议
 
